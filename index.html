@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>SMR 2.0 Grand Strategy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+  margin:0;
+  font-family: system-ui, Arial;
+  background:#0b0b0b;
+  color:#fff;
+}
+h1{text-align:center;margin:10px 0;}
+
+.cardBox{
+  background:#1a1a1a;
+  margin:10px;
+  padding:12px;
+  border-radius:14px;
+  box-shadow:0 0 10px rgba(0,0,0,0.6);
+}
+
+.row{display:flex;justify-content:space-between;gap:10px;}
+.area{width:48%;}
+.title{text-align:center;margin-bottom:6px;font-weight:bold;}
+
+.cards{display:flex;justify-content:space-between;}
+.slot{
+  width:30%;
+  height:70px;
+  background:#2a2a2a;
+  border-radius:12px;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  font-size:22px;
+  border:2px solid #2a2a2a;
+}
+.slot.active{
+  border:2px solid #00ff99;
+  box-shadow:0 0 10px #00ff99;
+}
+
+.smrLine{margin:4px 0;}
+
+.resultBtns button{
+  padding:10px 20px;
+  border-radius:12px;
+  border:none;
+  margin:5px;
+  font-size:16px;
+  color:white;
+}
+.playerBtn{background:#1976d2;}
+.bankerBtn{background:#c62828;}
+.tieBtn{background:#555;}
+
+.keyboard{
+  position:fixed;
+  bottom:0;left:0;right:0;
+  background:#111;
+  padding:10px;
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+  z-index:999;
+}
+.key{
+  background:#333;
+  padding:14px;
+  border-radius:12px;
+  text-align:center;
+  font-size:18px;
+}
+.key.red{background:#b00000;}
+.key:active{opacity:0.6;}
+
+.history{
+  max-height:30vh;
+  overflow-y:auto;
+}
+
+.historyRow{
+  background:#222;
+  padding:8px;
+  margin:6px 0;
+  border-radius:10px;
+  font-size:14px;
+}
+
+.green{color:#00ff99;}
+.red{color:#ff5252;}
+
+.main{padding-bottom:260px;}
+</style>
+</head>
+
+<body>
+<div class="main">
+
+<h1>SMR 2.0 Grand Strategy</h1>
+
+<!-- cards -->
+<div class="cardBox">
+<div class="row">
+  <div class="area">
+    <div class="title">閒 PLAYER</div>
+    <div class="cards" id="playerSlots"></div>
+  </div>
+  <div class="area">
+    <div class="title">莊 BANKER</div>
+    <div class="cards" id="bankerSlots"></div>
+  </div>
+</div>
+</div>
+
+<!-- SMR -->
+<div class="cardBox">
+<b>建議 (S / M / R)</b>
+<div class="smrLine" id="sText">S：</div>
+<div class="smrLine" id="mText">M：</div>
+<div class="smrLine" id="rText">R：</div>
+</div>
+
+<!-- result -->
+<div class="cardBox">
+<div>實際結果：</div>
+<div class="resultBtns">
+<button class="playerBtn" onclick="setResult('閒')">開閒</button>
+<button class="bankerBtn" onclick="setResult('莊')">開莊</button>
+<button class="tieBtn" onclick="setResult('和')">和</button>
+</div>
+</div>
+
+<!-- history -->
+<div class="cardBox">
+<b>歷史紀錄</b>
+<div class="history" id="history"></div>
+</div>
+
+</div>
+
+<!-- keyboard -->
+<div class="keyboard">
+<div class="key" onclick="press('A')">A</div>
+<div class="key" onclick="press('2')">2</div>
+<div class="key" onclick="press('3')">3</div>
+<div class="key" onclick="press('4')">4</div>
+<div class="key" onclick="press('5')">5</div>
+<div class="key" onclick="press('6')">6</div>
+<div class="key" onclick="press('7')">7</div>
+<div class="key" onclick="press('8')">8</div>
+<div class="key" onclick="press('9')">9</div>
+<div class="key" onclick="press('10')">10</div>
+<div class="key" onclick="press('J')">J</div>
+<div class="key" onclick="press('Q')">Q</div>
+<div class="key" onclick="press('K')">K</div>
+<div class="key red" onclick="press('不補')">不補</div>
+</div>
+
+<script>
+let slots=["","","","","",""];
+let activeIndex=0;
+let history=[];
+
+function renderSlots(){
+  const p=document.getElementById("playerSlots");
+  const b=document.getElementById("bankerSlots");
+  p.innerHTML=""; b.innerHTML="";
+  for(let i=0;i<6;i++){
+    let d=document.createElement("div");
+    d.className="slot"+(activeIndex==i?" active":"");
+    d.textContent=slots[i]||"+";
+    d.onclick=()=>selectSlot(i);
+    if(i==0||i==1||i==4) p.appendChild(d);
+    else b.appendChild(d);
+  }
+  calcSMR();
+}
+renderSlots();
+
+function selectSlot(i){
+  activeIndex=i;
+  renderSlots();
+}
+
+function press(v){
+  slots[activeIndex]=v;
+  if(activeIndex<5) activeIndex++;
+  renderSlots();
+}
+
+function cardValue(c){
+  if(!c) return 0;
+  if(c=="A") return 1;
+  if(["10","J","Q","K"].includes(c)) return 0;
+  return parseInt(c);
+}
+
+function calcSMR(){
+  let all=slots.filter(x=>x);
+  // S
+  let score=0;
+  all.forEach(c=>{
+    if(c=="8") score+=4;
+    if(c=="9"||c=="A") score+=3;
+    if(c=="2"||c=="3") score+=2;
+    if(c=="4"||c=="5") score+=1;
+  });
+  let sRec=score>5?"閒":"莊";
+  document.getElementById("sText").textContent=`S：${score} 分 → ${sRec}`;
+
+  // M
+  let gong=all.filter(c=>["10","J","Q","K"].includes(c)).length;
+  let diff=(slots[0]?cardValue(slots[0]):0)+(slots[1]?cardValue(slots[1]):0)+(slots[4]?cardValue(slots[4]):0)
+          -((slots[2]?cardValue(slots[2]):0)+(slots[3]?cardValue(slots[3]):0)+(slots[5]?cardValue(slots[5]):0));
+  let sign = ( (gong%2==0?1:-1) * (diff>=0?1:-1) );
+  let mRec = sign>0?"閒":"莊";
+  document.getElementById("mText").textContent=`M：公牌${gong} 張｜點差 ${diff} → ${mRec}`;
+
+  // R
+  let sum=(slots[0]?cardValue(slots[0]):0)+(slots[1]?cardValue(slots[1]):0)+(slots[4]?cardValue(slots[4]):0)
+         +(slots[2]?cardValue(slots[2]):0)+(slots[3]?cardValue(slots[3]):0)+(slots[5]?cardValue(slots[5]):0);
+  let baseRec=sum>=10?"莊":"閒";
+  let totalCards=all.length;
+  let hasPublic=all.some(c=>["10","J","Q","K"].includes(c));
+  let flip=(totalCards==4 && !hasPublic) || totalCards>=5;
+  let rRec=flip?(baseRec=="閒"?"莊":"閒"):baseRec;
+  document.getElementById("rText").textContent=`R：尾數和 ${sum}｜翻邊 ${flip?"是":"否"} → ${rRec}`;
+
+  return {sRec,mRec,rRec};
+}
+
+function setResult(r){
+  let {sRec,mRec,rRec}=calcSMR();
+  history.unshift({
+    slots:[...slots],
+    r,
+    s:(sRec==r),
+    m:(mRec==r),
+    rr:(rRec==r)
+  });
+  renderHistory();
+  slots=["","","","","",""];
+  activeIndex=0;
+  renderSlots();
+}
+
+function renderHistory(){
+  const h=document.getElementById("history");
+  h.innerHTML="";
+  history.forEach((x,i)=>{
+    let div=document.createElement("div");
+    div.className="historyRow";
+    div.innerHTML=
+`#${history.length-i}
+閒:${x.slots[0]} ${x.slots[1]} ${x.slots[4]}
+莊:${x.slots[2]} ${x.slots[3]} ${x.slots[5]}
+結果:${x.r}<br>
+S:${x.s?'<span class="green">準</span>':'<span class="red">失敗</span>'}
+M:${x.m?'<span class="green">準</span>':'<span class="red">失敗</span>'}
+R:${x.rr?'<span class="green">準</span>':'<span class="red">失敗</span>'}`;
+    h.appendChild(div);
+  });
+}
+</script>
+</body>
+</html>
